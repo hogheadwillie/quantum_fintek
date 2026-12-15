@@ -59,3 +59,29 @@ docker compose -f docker-compose.yml -f docker-compose.traefik.yml up --build
 ```
 
 Traefik labels for `web` are prepared (commented) in `docker-compose.traefik.yml`.
+
+
+### Research workspace GUI
+
+The home route uses the shared authentication context and redirects authenticated users to
+`/dashboard`. All existing module routes are still available through the responsive
+workspace navigation. The dashboard calls the existing backtest, risk, optimization and
+simulated market-data endpoints independently, and identifies unavailable results.
+
+The 252-day research sample is deterministic, not a historical market dataset. The
+risk calculation uses the same 50/30/20 weighted returns as the backtest; the
+optimizer separately uses illustrative annual expected returns and covariance assumptions.
+Chart ranges change the displayed tail of the simulation, not the full-period KPIs.
+The watchlist is simulated and is not a live exchange feed.
+
+Verification (after installing dependencies):
+
+```bash
+npm test
+npm run build
+```
+
+Manual browser acceptance checks: sign in/register, dashboard load and independent error
+feedback, chart period selection, navigation at desktop and 375px viewport widths, and sign
+out. Authenticated requests retain the existing API authentication contract; no new security
+or live-trading capabilities are introduced by this GUI change.
