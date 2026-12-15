@@ -149,11 +149,11 @@ export default function Sidebar() {
         <div className="sidebar-logo-mark">QF</div>
         <div>
           <div className="sidebar-logo-text">QuantumFintek</div>
-          <div className="sidebar-logo-sub">v0.9 · Enterprise</div>
+          <div className="sidebar-logo-sub">Research workspace</div>
         </div>
       </div>
 
-      {/* Nav */}
+      <nav aria-label="Workspace navigation">
       {NAV.map((group) => {
         const visibleItems = group.items.filter(
           (item) => !('adminOnly' in item && item.adminOnly && !isAdmin),
@@ -166,7 +166,8 @@ export default function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`sidebar-link${pathname.startsWith(item.href) ? ' active' : ''}`}
+                className={`sidebar-link${pathname === item.href || pathname.startsWith(item.href + '/') ? ' active' : ''}`}
+                aria-current={pathname === item.href || pathname.startsWith(item.href + '/') ? 'page' : undefined}
               >
                 {item.icon}
                 {item.label}
@@ -176,20 +177,22 @@ export default function Sidebar() {
         );
       })}
 
+      </nav>
+
       {/* User footer */}
-      {user && (
-        <div className="sidebar-footer">
+      <div className="sidebar-footer">
           <div className="sidebar-user">
             <div className="sidebar-avatar">{initials}</div>
             <div className="sidebar-user-info">
-              <div className="sidebar-user-name">{user.username}</div>
-              <div className="sidebar-user-role">{user.roles.join(', ')}</div>
+              <div className="sidebar-user-name">{user?.username ?? 'Account'}</div>
+              <div className="sidebar-user-role">{user?.roles.join(', ') ?? 'Profile unavailable'}</div>
             </div>
             <button
               className="ghost"
               style={{ padding: '4px 8px', fontSize: 11 }}
               onClick={logout}
-              title="Logout"
+              title="Sign out"
+              aria-label="Sign out"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -199,7 +202,7 @@ export default function Sidebar() {
             </button>
           </div>
         </div>
-      )}
     </aside>
   );
 }
+
