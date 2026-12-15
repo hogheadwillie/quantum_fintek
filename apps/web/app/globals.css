@@ -555,6 +555,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .auth-switch button[aria-pressed="true"] { background: var(--surface2); color: var(--text); }
 .auth-panel label { text-transform: none; letter-spacing: 0; }
 .auth-panel input { min-height: 45px; }
+.password-field { display: grid; gap: 6px; }
 .password-control { display: flex; align-items: center; gap: 7px; }
 .password-control input { min-width: 0; }
 .password-control button { min-height: 45px; }
