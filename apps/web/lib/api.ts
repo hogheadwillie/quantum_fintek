@@ -31,7 +31,16 @@ async function request<T>(
   }
   if (!res.ok) {
     const d = data as Record<string, unknown>;
-    const detail = typeof d?.detail === 'string' ? d.detail : `HTTP ${res.status}`;
+    const detail = typeof d?.detail === 'string'
+      ? d.detail
+      : Array.isArray(d?.detail)
+        ? d.detail.map(item => {
+            if (item && typeof item === 'object' && 'msg' in item) {
+              return String(item.msg);
+            }
+            return 'Invalid request';
+          }).join('; ')
+        : `HTTP ${res.status}`;
     throw new Error(detail);
   }
   return data as T;
@@ -755,3 +764,4 @@ export function fmt(n: number, decimals = 4): string {
 export function pct(n: number, decimals = 2): string {
   return `${(n * 100).toFixed(decimals)}%`;
 }
+
