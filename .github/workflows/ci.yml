@@ -70,6 +70,8 @@ jobs:
           node-version: "20"
       - name: Install
         run: npm install
+      - name: Research dashboard tests
+        run: npm test
       - name: Type check
         run: npx tsc --noEmit
         env:
