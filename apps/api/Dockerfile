@@ -15,10 +15,10 @@ COPY packages/security /build/packages/security
 COPY packages/zos-bridge /build/packages/zos-bridge
 
 RUN pip install --no-cache-dir --prefix=/install \
-    -e /build/packages/quant-core \
-    -e /build/packages/ai-intel \
-    -e /build/packages/security \
-    -e /build/packages/zos-bridge
+    /build/packages/quant-core \
+    /build/packages/ai-intel \
+    /build/packages/security \
+    /build/packages/zos-bridge
 
 COPY apps/api/requirements.txt /build/requirements.txt
 RUN pip install --no-cache-dir --prefix=/install -r /build/requirements.txt

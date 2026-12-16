@@ -45,7 +45,12 @@ async def get_current_payload(
     if creds is None or creds.scheme.lower() != "bearer":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     try:
-        return await tokens.validate_access_token(creds.credentials)
+        payload = await tokens.validate_access_token(creds.credentials)
+        # Even a valid signature cannot confer platform-admin access after
+        # an operator removes that user from the allowlist.
+        if "admin" in payload.roles and payload.sub not in get_settings().platform_admin_uuid_set:
+            payload = payload.model_copy(update={"roles": [r for r in payload.roles if r != "admin"]})
+        return payload
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 

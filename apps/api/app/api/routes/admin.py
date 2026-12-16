@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_roles
@@ -68,20 +68,19 @@ async def list_audit_events(
     db: AsyncSession = Depends(get_db),
 ) -> AuditListResponse:
     """Return paginated audit events (admin only)."""
-    stmt = select(AuditEvent).order_by(AuditEvent.created_at.desc())
+    stmt = select(AuditEvent).order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
 
     if action:
-        stmt = stmt.where(AuditEvent.action.startswith(action))
+        stmt = stmt.where(AuditEvent.action.startswith(action, autoescape=True))
     if actor_id:
         try:
             actor_uuid = uuid.UUID(actor_id)
             stmt = stmt.where(AuditEvent.actor_id == actor_uuid)
         except ValueError:
-            pass
+            raise HTTPException(422, "Invalid actor UUID") from None
 
-    count_stmt = stmt.with_only_columns(AuditEvent.id)
-    total_result = await db.scalars(count_stmt)
-    total = len(total_result.all())
+    count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
+    total = int(await db.scalar(count_stmt) or 0)
 
     offset = (page - 1) * page_size
     stmt = stmt.offset(offset).limit(page_size)

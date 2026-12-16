@@ -765,3 +765,43 @@ export function pct(n: number, decimals = 2): string {
   return `${(n * 100).toFixed(decimals)}%`;
 }
 
+
+// Post-quantum key metadata only; private material never crosses the API.
+export type PQAlgorithm = 'ML-KEM-768' | 'ML-KEM-1024';
+export interface PQKey {
+  id: string; label: string; algorithm: PQAlgorithm; public_key: string;
+  fingerprint: string; created_at: string; revoked_at: string | null;
+}
+export const apiPQStatus = (token: string) => request<{configured: boolean; algorithms: PQAlgorithm[]; storage: string}>('/security/pq/status', {}, token);
+export const apiPQKeys = (token: string, offset = 0) => request<PQKey[]>(`/security/pq/keys?offset=${offset}&limit=50`, {}, token);
+export const apiPQCreate = (token: string, label: string, algorithm: PQAlgorithm) =>
+  request<PQKey>('/security/pq/keys', {method:'POST', body:JSON.stringify({label, algorithm})}, token);
+export const apiPQAction = (token: string, id: string, action: 'verify' | 'revoke') =>
+  request<{verified?: boolean}>(`/security/pq/keys/${encodeURIComponent(id)}/${action}`, {method:'POST'}, token);
+
+export interface ResearchRequest {
+  returns: number[][]; strategy: 'fixed' | 'momentum'; weights: number[];
+  lookback: number; rebalance_days: number; fee_bps: number; initial_capital: number; confidence: number;
+}
+export interface ResearchMetrics {
+  equity: number[]; drawdown: number[]; total_return: number; annualized_return: number;
+  annualized_volatility: number; sharpe: number; max_drawdown: number; var: number; cvar: number;
+  turnover: number; fees: number; final_weights: number[];
+}
+export interface ResearchResult {strategy: ResearchMetrics; benchmark: ResearchMetrics; periods: number; confidence: number}
+export const apiResearch = (token: string, input: ResearchRequest) =>
+  request<ResearchResult>('/research/backtest', {method:'POST', body:JSON.stringify(input)}, token);
+
+export interface ExternalQuote {
+  symbol: string; last: number; bid: number | null; ask: number | null; volume: number | null;
+  change_pct: number | null; timestamp: string; age_seconds: number;
+}
+export interface ExternalSnapshot {provider: string; feed: string; received_at: string; quotes: ExternalQuote[]; missing: string[]}
+export const apiExternalStatus = (token: string) => request<{configured: boolean; provider: string; feed: string}>('/market/status', {}, token);
+export const apiExternalSnapshots = (token: string, symbols: string, signal?: AbortSignal) =>
+  request<ExternalSnapshot>(`/market/snapshots?symbols=${encodeURIComponent(symbols)}`, {signal}, token);
+
+export const apiSecurityAudit = (token: string, page: number, action: string) =>
+  request<AuditListResponse>(`/admin/audit?page=${page}&page_size=50&action=${encodeURIComponent(action)}`, {}, token);
+export const apiJWTStatus = (token: string) =>
+  request<Record<string, unknown>>('/admin/jwt/keys', {}, token);

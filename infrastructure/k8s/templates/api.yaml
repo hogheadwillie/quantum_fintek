@@ -37,6 +37,7 @@ spec:
                 secretKeyRef:
                   name: quantum-fintek-api-secret
                   key: {{ .name }}
+                  optional: {{ .optional | default false }}
             {{- end }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
@@ -87,3 +88,4 @@ spec:
           averageUtilization: {{ .Values.api.autoscaling.targetCPUUtilizationPercentage }}
 {{- end }}
 {{- end }}
+

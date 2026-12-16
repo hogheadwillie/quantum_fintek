@@ -22,11 +22,19 @@ api:
   env:
     APP_ENV: "production"
     REDIS_MODE: "standalone"
+    PLATFORM_ADMIN_IDS: ""
+    ALPACA_FEED: "iex"
   secrets:
     # Mounted from a Kubernetes Secret named quantum-fintek-api-secret
     - name: SECRET_KEY
     - name: DATABASE_URL
     - name: REDIS_URL
+    - name: PQ_WRAPPING_KEY
+      optional: true
+    - name: ALPACA_API_KEY_ID
+      optional: true
+    - name: ALPACA_API_SECRET_KEY
+      optional: true
   livenessProbe:
     httpGet:
       path: /health
@@ -131,3 +139,4 @@ ingress:
 
 # ── Namespace ─────────────────────────────────────────────────────────────────
 namespace: quantumfintek
+

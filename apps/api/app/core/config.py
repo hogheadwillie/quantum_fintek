@@ -1,8 +1,9 @@
 """Application settings."""
 
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,12 +62,23 @@ class Settings(BaseSettings):
     enable_hsts: bool = Field(default=False)
     hsts_max_age: int = Field(default=31536000)
 
+    platform_admin_ids: str = Field(default="", description="Comma-separated, operator-approved existing user UUIDs")
+    pq_wrapping_key: SecretStr = Field(default=SecretStr(""))
+    alpaca_api_key_id: SecretStr = Field(default=SecretStr(""))
+    alpaca_api_secret_key: SecretStr = Field(default=SecretStr(""))
+    alpaca_feed: Literal["iex", "sip", "delayed_sip"] = "iex"
+
     # WebSocket auth re-check interval (seconds)
     ws_auth_recheck_seconds: int = Field(default=30)
 
     rate_limit_trading: int = 60
     rate_limit_global: int = 600
     rate_limit_window: int = 60
+
+    @property
+    def platform_admin_uuid_set(self) -> set[str]:
+        from uuid import UUID
+        return {str(UUID(value.strip())) for value in self.platform_admin_ids.split(",") if value.strip()}
 
     @property
     def is_production(self) -> bool:
@@ -106,6 +118,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_jwt_for_env(self) -> "Settings":
+        # Reject malformed operator configuration at startup.
+        _ = self.platform_admin_uuid_set
         env = (self.app_env or "").lower()
         alg = (self.jwt_algorithm or "").upper()
         has_pem = bool((self.jwt_private_key_pem or "").strip())

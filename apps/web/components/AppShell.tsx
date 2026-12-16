@@ -7,6 +7,7 @@ import Sidebar from './Sidebar';
 import { useAuth } from '../lib/auth-context';
 
 const ROUTES: Record<string, string> = {
+  keys: 'Post-quantum keys', security: 'Security operations', market: 'External market data', strategy: 'Strategy workstation',
   dashboard: 'Overview', trading: 'Trading', quant: 'Quant laboratory',
   ai: 'AI intelligence', zos: 'IBM z/OS', orgs: 'Organizations',
   compliance: 'Compliance', admin: 'Administration', profile: 'Profile',

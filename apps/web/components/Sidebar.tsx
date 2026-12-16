@@ -25,6 +25,7 @@ const NAV = [
   {
     section: 'Markets',
     items: [
+      { href: '/market', label: 'External market data', icon: <span aria-hidden="true">↗</span> },
       {
         href: '/trading',
         label: 'Trading',
@@ -40,6 +41,7 @@ const NAV = [
   {
     section: 'Analytics',
     items: [
+      { href: '/strategy', label: 'Strategy workstation', icon: <span aria-hidden="true">▥</span> },
       {
         href: '/quant',
         label: 'Quant Lab',
@@ -80,6 +82,8 @@ const NAV = [
   {
     section: 'Enterprise',
     items: [
+      { href: '/keys', label: 'Post-quantum keys', adminOnly: true, icon: <span aria-hidden="true">◇</span> },
+      { href: '/security', label: 'Security operations', adminOnly: true, icon: <span aria-hidden="true">◎</span> },
       {
         href: '/orgs',
         label: 'Organisations',
@@ -140,7 +144,7 @@ export default function Sidebar() {
     ? user.username.slice(0, 2).toUpperCase()
     : '??';
 
-  const isAdmin = user?.roles.some((r) => ['admin', 'owner'].includes(r));
+  const isAdmin = user?.roles.includes('admin');
 
   return (
     <aside className="sidebar">

@@ -595,3 +595,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0.01ms !important; }
 }
+
+/* Research and security workstations */
+.workspace-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 200px),1fr)); gap: 14px; align-items: end; margin: 14px 0; }
+.workspace-fields > button { justify-content: center; min-height: 40px; }
+.workspace-notice { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; background: #193232; border: 1px solid #385254; padding: 14px; border-radius: 9px; color: #c0e5df; font-size: 13px; }
+.workspace-notice strong { color: #8ce6d7; }
+.action-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.fingerprint { font-family: monospace; }
+.research-dashboard > .card { min-width: 0; }
+.research-dashboard > .card > h2 { font-size: 17px; margin-bottom: 12px; }
+.research-dashboard .dashboard-kpi strong:not(.dashboard-kpi-value) { font-size: 17px; overflow-wrap: anywhere; }
+.research-dashboard .workspace-fields label { min-width: 0; }
+.research-dashboard > .workspace-notice,
+.research-dashboard > .card,
+.research-dashboard > .alert { margin-bottom: 16px; }
+.research-dashboard .metric-label { display: block; }
+.research-dashboard .dashboard-kpi > strong { display: block; margin-top: 8px; }
+.research-dashboard .dashboard-kpi > .hint { display: block; margin-top: 5px; }
+.research-dashboard .table-scroll { max-width: 100%; }

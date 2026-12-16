@@ -172,6 +172,8 @@ async def login(
     await db.commit()
 
     roles = ["user", "analyst"]
+    if str(user.id) in get_settings().platform_admin_uuid_set:
+        roles.append("admin")
     access = tokens.create_access_token(str(user.id), roles=roles)
     refresh = await tokens.create_refresh_token(str(user.id), roles=roles)
     await log_event(
@@ -267,12 +269,8 @@ async def verify_for_forward_auth(
     return response
 
 
-@router.post("/token", response_model=TokenResponse)
-async def issue_tokens(
-    body: TokenRequest,
-    tokens: TokenService = Depends(get_token_service),
-) -> TokenResponse:
-    roles = body.roles or ["user", "analyst"]
-    access = tokens.create_access_token(body.subject, org_id=body.org_id, roles=roles)
-    refresh = await tokens.create_refresh_token(body.subject, roles=roles, org_id=body.org_id)
-    return TokenResponse(access_token=access, refresh_token=refresh)
+@router.post("/token", include_in_schema=False)
+async def issue_tokens() -> None:
+    # Legacy endpoint accepted untrusted subjects and role claims. Credential
+    # issuance must occur only through authenticated login and refresh.
+    raise HTTPException(status_code=410, detail="Legacy token issuance is disabled; use /auth/login")

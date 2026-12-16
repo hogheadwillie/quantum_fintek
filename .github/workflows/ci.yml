@@ -21,7 +21,8 @@ jobs:
           pip install -e packages/ai-intel
           pip install -e "packages/security[dev]"
           pip install -e "packages/zos-bridge[dev]"
-          pip install pytest numpy scikit-learn scipy sqlalchemy fakeredis
+          pip install -r apps/api/requirements.txt
+          pip install pytest pytest-asyncio fakeredis aiosqlite
       - name: Unit tests
         run: pytest -q tests/ packages/security/tests/ packages/zos-bridge/tests/
 
@@ -38,7 +39,10 @@ jobs:
           pip install -r apps/api/requirements.txt
           pip install -e packages/quant-core -e packages/ai-intel -e packages/security -e packages/zos-bridge
       - name: Compile API
-        run: python -m compileall -q apps/api/app
+        run: |
+          python -m compileall -q apps/api/app
+          cd apps/api
+          alembic heads
 
   pyright:
     runs-on: ubuntu-latest

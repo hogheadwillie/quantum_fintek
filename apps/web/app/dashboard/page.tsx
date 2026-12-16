@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../lib/auth-context';
 import { apiOptimize, apiRisk, apiBacktest, apiMarketData, BacktestResult, RiskResult, OptimizeResult, MarketQuote, pct, fmt } from '../../lib/api';
-import { ASSETS, WEIGHTS, COVARIANCE, EXPECTED_RETURNS, equityPoints, researchSample, weightedReturns } from '../../lib/dashboard-data';
+import { ASSETS, COVARIANCE, EXPECTED_RETURNS, equityPoints, researchSample, weightedReturns } from '../../lib/dashboard-data';
 
 const RANGES = [{ label: '1M', days: 21 }, { label: '3M', days: 63 }, { label: '6M', days: 126 }, { label: '1Y', days: 252 }];
 const SYMBOLS = 'AAPL,MSFT,NVDA,AMZN,SPY';
@@ -23,6 +23,9 @@ export default function DashboardPage() {
   const [computing, setComputing] = useState(false);
   const [lastRun, setLastRun] = useState<Date | null>(null);
   const [range, setRange] = useState(252);
+  const [allocation, setAllocation] = useState('50,30,20');
+  const [confidence, setConfidence] = useState(0.95);
+  const weights = allocation.split(',').map(v => Number(v) / 100);
   const generation = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -37,8 +40,8 @@ export default function DashboardPage() {
     setLastRun(null);
     const matrix = researchSample();
     const results = await Promise.allSettled([
-      apiBacktest(token, matrix, WEIGHTS),
-      apiRisk(token, weightedReturns(matrix), 0.95),
+      apiBacktest(token, matrix, allocation.split(',').map(v => Number(v) / 100)),
+      apiRisk(token, weightedReturns(matrix, allocation.split(',').map(v => Number(v) / 100)), confidence),
       apiOptimize(token, EXPECTED_RETURNS, COVARIANCE),
       apiMarketData(token, SYMBOLS),
     ] as const);
@@ -53,7 +56,7 @@ export default function DashboardPage() {
       ? [`${names[i]}: ${result.reason instanceof Error ? result.reason.message : 'Request failed'}`] : []));
     setLastRun(new Date());
     setComputing(false);
-  }, [token]);
+  }, [token, allocation, confidence]);
 
   useEffect(() => {
     void refresh();
@@ -85,6 +88,13 @@ export default function DashboardPage() {
       </div>
 
       <div className="simulation-banner"><span className="simulation-tag">SIMULATION</span><span>Research metrics use seeded synthetic returns. Quotes are simulated, not exchange prices or account balances.</span></div>
+      <section className="card">
+        <div className="panel-heading"><div><h2>Research configuration</h2><p>Choose portfolio weights and daily tail-risk confidence; reruns use the same seeded daily returns.</p></div><Link className="workspace-link" href="/strategy">Custom strategy →</Link></div>
+        <div className="workspace-fields">
+          <label>Allocation (A / B / C)<select value={allocation} onChange={e=>setAllocation(e.target.value)}><option value="50,30,20">50 / 30 / 20</option><option value="34,33,33">34 / 33 / 33</option><option value="70,20,10">70 / 20 / 10</option><option value="20,40,40">20 / 40 / 40</option></select></label>
+          <label>Risk confidence<select value={confidence} onChange={e=>setConfidence(Number(e.target.value))}><option value={0.9}>90%</option><option value={0.95}>95%</option><option value={0.99}>99%</option></select></label>
+        </div>
+      </section>
       {errors.length > 0 && <div className="alert alert-bad dashboard-errors" role="alert"><strong>Some data could not be loaded.</strong><ul>{errors.map(error => <li key={error}>{error}</li>)}</ul></div>}
 
       <section className="dashboard-kpis" aria-label="Simulation performance">
@@ -100,7 +110,7 @@ export default function DashboardPage() {
       <div className="dashboard-primary">
         <section className="card equity-panel">
           <div className="panel-heading">
-            <div><h2>Equity curve</h2><p>50 / 30 / 20 weighted strategy · normalized equity</p></div>
+            <div><h2>Equity curve</h2><p>{weights.map(v=>Math.round(v*100)).join(' / ')} weighted strategy · normalized equity</p></div>
             <div className="range-control" role="group" aria-label="Chart period">{RANGES.map(item => <button type="button" key={item.days} aria-pressed={range === item.days} onClick={() => setRange(item.days)}>{item.label}</button>)}</div>
           </div>
           <div className="equity-chart" role="img" aria-label={chartData.length ? `Normalized simulated equity from ${chartData[0].equity.toFixed(3)} to ${chartData[chartData.length - 1].equity.toFixed(3)} across ${chartData.length} plotted points` : 'No simulation equity available'}>
@@ -121,7 +131,7 @@ export default function DashboardPage() {
         </section>
 
         <section className="card risk-panel">
-          <div className="panel-heading"><div><h2>Risk monitor</h2><p>Daily returns · 95% confidence</p></div></div>
+          <div className="panel-heading"><div><h2>Risk monitor</h2><p>Daily returns · {Math.round(confidence*100)}% confidence</p></div></div>
           <dl className="risk-list">
             <div><dt>Historical VaR</dt><dd>{risk ? pct(risk.historical_var) : '—'}</dd></div>
             <div><dt>Conditional VaR</dt><dd>{risk ? pct(risk.cvar) : '—'}</dd></div>

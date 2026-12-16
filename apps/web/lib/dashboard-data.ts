@@ -16,8 +16,8 @@ export function researchSample(days = 252, seed = 42): number[][] {
   });
 }
 
-export function weightedReturns(matrix: number[][]): number[] {
-  return matrix.map(row => row.reduce((sum, value, i) => sum + value * WEIGHTS[i], 0));
+export function weightedReturns(matrix: number[][], weights = WEIGHTS): number[] {
+  return matrix.map(row => row.reduce((sum, value, i) => sum + value * weights[i], 0));
 }
 
 export function equityPoints(equity: number[]) {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -84,7 +85,10 @@ async def market_data_stream(
     last_auth = asyncio.get_event_loop().time()
 
     current_prices: dict[str, float] = {}
-    active_symbols: list[str] = [s.strip().upper() for s in symbols.split(",") if s.strip()][:20]
+    active_symbols: list[str] = list(dict.fromkeys(
+        s.strip().upper() for s in symbols.split(",")
+        if re.fullmatch(r"[A-Za-z0-9.\-]{1,16}", s.strip())
+    ))[:20]
     for sym in active_symbols:
         current_prices[sym] = _SEED_PRICES.get(sym, 100.0) * (1 + random.uniform(-0.005, 0.005))
 
@@ -102,13 +106,17 @@ async def market_data_stream(
                     return
 
             try:
-                raw = await asyncio.wait_for(websocket.receive_text(), timeout=0.0)
+                raw = await asyncio.wait_for(websocket.receive_text(), timeout=0.01)
                 msg = json.loads(raw)
-                action = msg.get("action", "")
-                new_syms: list[str] = [s.upper() for s in msg.get("symbols", [])]
+                action = msg.get("action", "") if isinstance(msg, dict) else ""
+                requested = msg.get("symbols", []) if isinstance(msg, dict) else []
+                new_syms: list[str] = [
+                    s.upper() for s in requested[:20]
+                    if isinstance(s, str) and re.fullmatch(r"[A-Za-z0-9.\-]{1,16}", s)
+                ] if isinstance(requested, list) else []
                 if action == "subscribe":
                     for sym in new_syms:
-                        if sym not in active_symbols:
+                        if sym not in active_symbols and len(active_symbols) < 20:
                             active_symbols.append(sym)
                             current_prices[sym] = _SEED_PRICES.get(sym, 100.0)
                 elif action == "unsubscribe":

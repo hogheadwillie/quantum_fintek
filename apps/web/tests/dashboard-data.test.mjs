@@ -28,3 +28,7 @@ test('chart preserves values and trading-day numbers', () => {
   assert.deepEqual(equityPoints([1, 1.1]), [{ day: 1, equity: 1 }, { day: 2, equity: 1.1 }]);
   assert.deepEqual(equityPoints([]), []);
 });
+
+test('custom dashboard allocation drives weighted risk input', () => {
+  assert.ok(Math.abs(weightedReturns([[0.1,0.2,0.3]], [0.7,0.2,0.1])[0] - 0.14) < 1e-12);
+});
