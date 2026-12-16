@@ -1,7 +1,7 @@
 """add orders table
 
 Revision ID: 0002_add_orders
-Revises: 0001_initial_identity
+Revises: 0001
 Create Date: 2025-01-01 00:00:00.000000
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0002_add_orders"
-down_revision = "0001_initial_identity"
+down_revision = "0001"
 branch_labels = None
 depends_on = None
 

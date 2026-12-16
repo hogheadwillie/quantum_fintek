@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, ai, auth, compliance, notifications, orgs, quant, trading, ws, zos
+from app.api.routes import admin, ai, auth, compliance, market, notifications, orgs, pq, quant, research, trading, ws, zos
 from app.core.config import get_settings
 from app.core.logging import StructuredLoggingMiddleware, setup_logging
 from app.core.redis import close_redis
@@ -79,6 +79,9 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(quant.router)
+app.include_router(research.router)
+app.include_router(market.router)
+app.include_router(pq.router)
 app.include_router(ai.router)
 app.include_router(admin.router)
 app.include_router(compliance.router)
@@ -103,6 +106,10 @@ def root():
         "login": "/auth/login",
         "jwks": "/auth/jwks.json",
         "me": "/auth/me",
+        "zos_health": "/zos/health",
+        "post_quantum_keys": "/security/pq/keys",
+        "external_market_data": "/market/snapshots",
+        "research_backtest": "/research/backtest",
         "admin_jwt_keys": "/admin/jwt/keys",
         "admin_jwt_rotate": "/admin/jwt/rotate",
     }

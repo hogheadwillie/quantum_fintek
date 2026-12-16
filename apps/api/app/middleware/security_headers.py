@@ -48,7 +48,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if self.csp:
             headers.setdefault("Content-Security-Policy", self.csp)
         # Strip accidental server fingerprint if present
-        headers.pop("Server", None)
+        if "Server" in headers:
+            del headers["Server"]
         if self.enable_hsts:
             headers.setdefault(
                 "Strict-Transport-Security",

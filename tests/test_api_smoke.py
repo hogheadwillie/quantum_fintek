@@ -132,7 +132,7 @@ class TestHealth:
         assert r.status_code == 200
         data = r.json()
         assert data["status"] == "ok"
-        assert data["version"] == "0.9.0"
+        assert data["version"] == app.version
 
     def test_root_returns_endpoints(self):
         r = client.get("/")
@@ -582,3 +582,100 @@ class TestZOSRoutes:
         })
         assert r.status_code == 200
         assert r.json()["effective_permission"] == "ALTER"
+
+
+class TestResearchWorkspaces:
+    def test_legacy_token_mint_disabled(self):
+        assert client.post("/auth/token", json={"subject": str(uuid.uuid4()), "roles": ["admin"]}).status_code == 410
+
+    def test_research_workstation(self):
+        token = _register_and_login()
+        result = client.post("/research/backtest", headers=_auth(token), json={
+            "returns": [[.01, -.02], [.02, .01], [-.01, .03]],
+            "weights": [.6, .4], "fee_bps": 10, "rebalance_days": 1,
+        })
+        assert result.status_code == 200, result.text
+        data = result.json()
+        assert data["periods"] == 3
+        assert len(data["strategy"]["equity"]) == 4
+        assert data["strategy"]["fees"] > 0
+        assert client.post("/research/backtest", headers=_auth(token), json={
+            "returns": [[.01, -.02], [.02, .01]], "weights": [.6, .6],
+        }).status_code == 422
+
+    def test_pq_vault_lifecycle_and_permissions(self, monkeypatch):
+        from cryptography.fernet import Fernet
+        from pydantic import SecretStr
+        from app.core.config import get_settings
+
+        token = _register_and_login()
+        headers = _auth(token)
+        assert client.get("/security/pq/keys", headers=headers).status_code == 403
+        assert client.get("/security/pq/keys").status_code == 401
+        # Approve a known account UUID out of band, then authenticate with its password.
+        uid = uuid.uuid4().hex[:8]
+        email = f"vault_{uid}@test.com"
+        password = "VaultTest123!"
+        registered = client.post("/auth/register", json={"email":email,"username":f"vault_{uid}","password":password})
+        assert registered.status_code == 201, registered.text
+        settings = get_settings()
+        monkeypatch.setattr(settings, "platform_admin_ids", registered.json()["id"])
+        monkeypatch.setattr(settings, "pq_wrapping_key", SecretStr(Fernet.generate_key().decode()))
+        logged_in = client.post("/auth/login", json={"email":email,"password":password})
+        headers = _auth(logged_in.json()["access_token"])
+        assert client.get("/security/pq/status", headers=headers).json()["configured"] is True
+        created = client.post("/security/pq/keys", headers=headers, json={"label":"Test KEM","algorithm":"ML-KEM-768"})
+        assert created.status_code == 201, created.text
+        key = created.json()
+        assert "wrapped_private_key" not in key and "private_key" not in key
+        assert len(key["fingerprint"]) == 64
+        assert client.post(f"/security/pq/keys/{key['id']}/verify", headers=headers).json()["verified"] is True
+        revoked = client.post(f"/security/pq/keys/{key['id']}/revoke", headers=headers)
+        assert revoked.status_code == 200 and revoked.json()["revoked_at"]
+        assert client.post(f"/security/pq/keys/{key['id']}/verify", headers=headers).status_code == 409
+        audit = client.get("/admin/audit?action=security.pq.", headers=headers).json()
+        assert {event["action"] for event in audit["events"]} >= {"security.pq.generate","security.pq.verify","security.pq.revoke"}
+        monkeypatch.setattr(settings, "platform_admin_ids", "")
+        assert client.get("/security/pq/keys", headers=headers).status_code == 403
+
+    def test_market_data_disabled_no_fallback(self, monkeypatch):
+        from pydantic import SecretStr
+        from app.core.config import get_settings
+        monkeypatch.setattr(get_settings(), "alpaca_api_key_id", SecretStr(""))
+        token = _register_and_login()
+        assert client.get("/market/status", headers=_auth(token)).json()["configured"] is False
+        assert client.get("/market/snapshots", headers=_auth(token)).status_code == 503
+        assert client.get("/market/snapshots?symbols=bad%20symbol", headers=_auth(token)).status_code == 422
+
+    def test_market_provider_mocked_http_request(self, monkeypatch):
+        from pydantic import SecretStr
+        from app.core.config import get_settings
+        from app.api.routes import market
+        import httpx
+
+        settings = get_settings()
+        monkeypatch.setattr(settings, "alpaca_api_key_id", SecretStr("mock-key"))
+        monkeypatch.setattr(settings, "alpaca_api_secret_key", SecretStr("mock-secret"))
+        monkeypatch.setattr(settings, "alpaca_feed", "iex")
+        token = _register_and_login()
+        old_client = httpx.AsyncClient
+
+        def handler(request):
+            assert request.url.host == "data.alpaca.markets"
+            assert request.url.params["feed"] == "iex"
+            assert request.headers["APCA-API-KEY-ID"] == "mock-key"
+            return httpx.Response(200, json={"AAPL":{"latestTrade":{"p":101.0,"t":"2025-01-01T12:00:00Z"},
+                                    "prevDailyBar":{"c":100.0}}})
+
+        monkeypatch.setattr(market.httpx, "AsyncClient", lambda **kw: old_client(transport=httpx.MockTransport(handler), **kw))
+        response = client.get("/market/snapshots?symbols=AAPL,MSFT", headers=_auth(token))
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["quotes"][0]["last"] == 101.0 and data["missing"] == ["MSFT"]
+
+        def denied(request):
+            return httpx.Response(403, json={"message":"not subscribed"})
+
+        monkeypatch.setattr(market.httpx, "AsyncClient", lambda **kw: old_client(transport=httpx.MockTransport(denied), **kw))
+        failed = client.get("/market/snapshots?symbols=AAPL", headers=_auth(token))
+        assert failed.status_code == 502 and "quotes" not in failed.json()

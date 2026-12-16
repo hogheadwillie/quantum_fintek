@@ -7,7 +7,7 @@ import {
   useEffect,
   useState,
 } from 'react';
-import { apiMe, TOKEN_KEY, UserResponse } from './api';
+import { apiMe, TOKEN_KEY, REFRESH_KEY, UserResponse } from './api';
 
 interface AuthState {
   token: string;
@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setTokenState('');
     setUser(null);
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_KEY);
   }, []);
 
   // Bootstrap from localStorage
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {
           // Token stale — clear
           localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(REFRESH_KEY);
           setTokenState('');
         })
         .finally(() => setLoading(false));
@@ -69,9 +71,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       return;
     }
+    let cancelled = false;
     apiMe(token)
-      .then(setUser)
-      .catch(() => setUser(null));
+      .then(profile => { if (!cancelled) setUser(profile); })
+      .catch(() => { if (!cancelled) setUser(null); });
+    return () => { cancelled = true; };
   }, [token]);
 
   return (
@@ -84,3 +88,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth() {
   return useContext(AuthContext);
 }
+

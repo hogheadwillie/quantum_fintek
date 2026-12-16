@@ -87,6 +87,13 @@ if "sqlite" not in _engine_url.lower():
 
     _ws_session_mod.init_db = _ws_init_db
 
+# Standalone socket tests have no database dependencies. Avoid running
+# Postgres-specific migrations against the SQLite test URL.
+if "app.main" not in sys.modules:
+    async def _skip_db_for_socket_tests():
+        pass
+    _ws_session_mod.init_db = _skip_db_for_socket_tests
+
 # ── 4. patch Redis → fakeredis (only if not already patched) ──────────────────
 import app.core.redis as _redis_mod  # noqa: E402
 
@@ -105,18 +112,32 @@ if not hasattr(_redis_mod, "_ws_patched"):
 
 # ── 5. import app ─────────────────────────────────────────────────────────────
 from fastapi.testclient import TestClient  # noqa: E402
+from fastapi import WebSocketDisconnect
+from app.identity.security import TokenService
+from app.identity.security.key_rotation import get_key_ring_manager
 from app.main import app  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        # Issue a real signed access JWT through the in-process service, not
+        # the retired unauthenticated token endpoint.
+        service = TokenService(key_ring=get_key_ring_manager().ring)
+        token = service.create_access_token(str(_uuid_mod.uuid4()), roles=["user"])
+        c.headers.update({"Authorization": f"Bearer {token}"})
         yield c
 
 
 # ── tests ──────────────────────────────────────────────────────────────────────
 
 class TestWebSocketStream:
+    def test_missing_token_rejected(self, client):
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with client.websocket_connect("/ws/market-data", headers={"Authorization": ""}):
+                pass
+        assert exc.value.code == 4401
+
     def test_connect_receives_json_array(self, client):
         """First message from the stream should be a JSON array."""
         with client.websocket_connect("/ws/market-data") as ws:
@@ -230,7 +251,7 @@ class TestWebSocketStream:
             raw = ws.receive_text()
         symbols = {q["symbol"] for q in json.loads(raw)}
         assert "AAPL" in symbols
-        # Note: TSLA may or may not appear depending on timing; we just ensure no crash
+        assert "TSLA" in symbols
 
     def test_interval_ms_clamped(self, client):
         """interval_ms values outside 100–10000 are clamped; endpoint should not crash."""
